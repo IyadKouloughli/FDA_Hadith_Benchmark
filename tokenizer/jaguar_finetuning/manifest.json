@@ -1,0 +1,10 @@
+{
+  "source_dir": "D:\\iyad_kouloughli\\iyad cours + projects\\Ahadith paper\\Arabic Morphology-Aware LLM\\FDA + Base\\FDA_Hadith_Benchmark_repo\\data_preprocessed\\jaguar",
+  "records": {
+    "train": 42165,
+    "val": 2342,
+    "test": 2344
+  },
+  "tokenizer": "D:\\iyad_kouloughli\\iyad cours + projects\\Ahadith paper\\Arabic Morphology-Aware LLM\\FDA + Base\\FDA_Hadith_Benchmark_repo\\tokenizer\\unified_tokenizer_bpe.json",
+  "metadata": "D:\\iyad_kouloughli\\iyad cours + projects\\Ahadith paper\\Arabic Morphology-Aware LLM\\FDA + Base\\FDA_Hadith_Benchmark_repo\\tokenizer\\tokenizer_metadata.json"
+}

@@ -3,5 +3,9 @@
 *.ckpt
 *.safetensors
 checkpoints/
+tokenizer/jaguar_finetuning/*_encoded.jsonl
+tokenizer/jaguar_finetuning/*_encoded.jsonl.idx
+tokenizer/jaguar_finetuning/*.pt
+tokenizer/jaguar_finetuning/lora_adapter.pt
 __pycache__/
 

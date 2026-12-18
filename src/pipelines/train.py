@@ -228,7 +228,10 @@ def load_checkpoint(
     return step, best_val_loss, current_stage, elapsed_seconds
 
 
-def _make_optimizer(model: ArabicWordBERTForPretraining) -> torch.optim.Optimizer:
+def _make_optimizer(
+    model: ArabicWordBERTForPretraining,
+    lr: Optional[float] = None,
+) -> torch.optim.Optimizer:
     decay_params = []
     no_decay_params = []
     for name, param in model.named_parameters():
@@ -244,7 +247,7 @@ def _make_optimizer(model: ArabicWordBERTForPretraining) -> torch.optim.Optimize
             {"params": decay_params, "weight_decay": C.WEIGHT_DECAY},
             {"params": no_decay_params, "weight_decay": 0.0},
         ],
-        lr=C.LR,
+        lr=(lr if lr is not None else C.LR),
     )
 
 
@@ -547,6 +550,10 @@ def train_pipeline(
     eval_steps: Optional[int] = None,
     max_train_samples: Optional[int] = None,
     max_val_samples: Optional[int] = None,
+    lora_rank: Optional[int] = None,
+    lora_alpha: int = 16,
+    lora_dropout: float = 0.05,
+    base_checkpoint: Optional[str] = None,
 ) -> None:
     """Run full ArabicWordBERT FDA-MLM training."""
     C.sync_with_tokenizer()
@@ -608,7 +615,29 @@ def train_pipeline(
         diac_id_min=C.DIAC_ID_MIN,
     ).to(device)
 
-    optimizer = _make_optimizer(model)
+    if lora_rank is not None:
+        if not base_checkpoint:
+            raise ValueError("LoRA fine-tuning requires --base_checkpoint.")
+        ckpt = torch.load(base_checkpoint, map_location="cpu", weights_only=False)
+        model.load_state_dict(ckpt["model"], strict=True)
+        model.to(device)
+        from src.models.lora import apply_lora, mark_base_frozen
+
+        replaced = apply_lora(
+            model,
+            r=lora_rank,
+            alpha=lora_alpha,
+            dropout=lora_dropout,
+        )
+        if replaced == 0:
+            raise RuntimeError("No target Linear modules were replaced with LoRA.")
+        mark_base_frozen(model)
+        for parameter in model.diac_head.parameters():
+            parameter.requires_grad_(True)
+        print(f"LoRA enabled: rank={lora_rank}, alpha={lora_alpha}, replaced={replaced} Linear modules")
+        resume = False
+
+    optimizer = _make_optimizer(model, lr=learning_rate)
     scheduler = get_cosine_schedule_with_warmup(
         optimizer,
         num_warmup_steps=C.WARMUP,
@@ -802,6 +831,22 @@ def train_pipeline(
     
     finally:
         logger.close()
+    if lora_rank is not None:
+        from src.models.lora import trainable_state_dict
+
+        adapter_path = os.path.join(ckpt_dir, "lora_adapter.pt")
+        torch.save(
+            {
+                "format": "fda-hadith-lora-v1",
+                "base_checkpoint": os.path.abspath(base_checkpoint),
+                "rank": lora_rank,
+                "alpha": lora_alpha,
+                "dropout": lora_dropout,
+                "trainable_state_dict": trainable_state_dict(model),
+            },
+            adapter_path,
+        )
+        print(f"LoRA adapter saved to: {adapter_path}")
     print("\nTraining completed successfully!")
 
 
@@ -836,6 +881,10 @@ def main():
     parser.add_argument("--from_scratch", action="store_true", help="Start training from scratch, ignoring existing checkpoints")
     parser.add_argument("--dry_run", action="store_true", help="Run a quick smoke test")
     parser.add_argument("--eval_steps", type=int, default=None, help="Number of eval batches to evaluate")
+    parser.add_argument("--lora_rank", type=int, default=None, help="Enable LoRA with this rank")
+    parser.add_argument("--lora_alpha", type=int, default=16)
+    parser.add_argument("--lora_dropout", type=float, default=0.05)
+    parser.add_argument("--base_checkpoint", default=None, help="Base checkpoint required for LoRA fine-tuning")
     args = parser.parse_args()
 
     if args.dry_run:
@@ -855,6 +904,10 @@ def main():
         seed=args.seed,
         resume=(not args.from_scratch),
         eval_steps=args.eval_steps,
+        lora_rank=args.lora_rank,
+        lora_alpha=args.lora_alpha,
+        lora_dropout=args.lora_dropout,
+        base_checkpoint=args.base_checkpoint,
     )
 
 
