@@ -41,10 +41,10 @@ python train.py `
   --lora_rank 8 `
   --lora_alpha 16 `
   --lora_dropout 0.05 `
-  --lr 0.0001 `
+  --lr 0.00003 `
   --batch_size 2 `
   --grad_accum 8 `
-  --total_steps 3000 `
+  --total_steps 6000 `
   --eval_steps 100 `
   --from_scratch
 ```
@@ -55,7 +55,7 @@ The T4 starting configuration should be selected conservatively:
 - rank: 8;
 - alpha: 16;
 - LoRA dropout: 0.05;
-- learning rate: `1e-4` initially;
+- learning rate: `3e-5` or `5e-5` initially; `1e-4` is an experiment, not the safest default;
 - 2–5 epochs represented by steps and dataset length;
 - AMP depends on the repository/runtime and should be tested before a long run.
 
